@@ -232,9 +232,11 @@ ASTRA is not just about winning games. It is about creating a competitive cultur
 
 <p><strong>COMPETE. CREATE. CONQUER.</strong></p>
 `
-}
+},
 ];
  
+
+
 var GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ01234567/\\{}[]<>*#%$&+=_—".split("");
  
 /* ---------------------------------------------------------------- cursor */
@@ -764,6 +766,15 @@ function initScene(){
   /* ---- pointer -> world plane at z=0 ---- */
   var mouse = new THREE.Vector2(-999,-999);
   var world = new THREE.Vector3(9999,9999,0);
+  window.addEventListener("blur", function() {
+      pointerActive = false;
+  });
+
+  document.addEventListener("pointerout", function(e) {
+      if (!e.relatedTarget) {
+          pointerActive = false;
+      }
+  });  
   var pointerActive = false;
   var burst = { t:0, x:0, y:0 };
  
@@ -791,17 +802,126 @@ function initScene(){
   var clock = new THREE.Clock();
   var explodeTimer = 0;
  
-  var R = 40, R2 = R*R;            // mouse influence radius (world)
+  /* Living particle entity settings */
+
+/* Independent particle swarm settings */
+
+var CHASE = {
+    followSpeed: 0.018,
+    spreadSpeed: 0.008,
+
+    particleFraction: 0.35,
+    reachStrength: 0.95,
+
+    bodyFollow: 0.04,
+
+    orbFollow: 0.22,
+    orbSpeed: 0.018,
+
+    minSpread: 25,
+    maxSpread: 90,
+
+    minSpeed: 0.003,
+    maxSpeed: 0.012,
+
+    randomness: 1.25,
+
+    repulsionRadius: 40,
+    repulsionStrength: 46,
+    repulsionSwirl: 0.012
+};
+
+var chaseTarget = new THREE.Vector3(0, 0, 0);
+var chaseAmount = 0;
+
+var orbHome = orb.group.position.clone();
+
+var chaseWeights = new Float32Array(COUNT);
+var chasePhases = new Float32Array(COUNT);
+var chasePhasesY = new Float32Array(COUNT);
+var chasePhasesZ = new Float32Array(COUNT);
+
+var chaseSpeeds = new Float32Array(COUNT);
+var chaseSpreads = new Float32Array(COUNT);
+var chaseDelays = new Float32Array(COUNT);
+var chaseProgress = new Float32Array(COUNT);
+var chaseFrequency = new Float32Array(COUNT);
+
+for (var j = 0; j < COUNT; j++) {
+
+    // Randomly select independent particles
+
+    chaseWeights[j] =
+        Math.random() < CHASE.particleFraction
+            ? 0.35 + Math.random() * 0.65
+            : 0;
+
+    // Independent movement directions
+
+    chasePhases[j] = Math.random() * Math.PI * 2;
+    chasePhasesY[j] = Math.random() * Math.PI * 2;
+    chasePhasesZ[j] = Math.random() * Math.PI * 2;
+
+    // Every particle moves at a different speed
+
+    chaseSpeeds[j] =
+        CHASE.minSpeed +
+        Math.random() *
+        (CHASE.maxSpeed - CHASE.minSpeed);
+
+    // Different distances from the pointer
+
+    chaseSpreads[j] =
+        CHASE.minSpread +
+        Math.random() *
+        (CHASE.maxSpread - CHASE.minSpread);
+
+    // Different departure times
+
+    chaseDelays[j] = Math.random() * 0.5;
+
+    chaseFrequency[j] =
+        0.4 + Math.random() * 1.8;
+}
   var SPRING = 0.010, DAMP = 0.90;
  
   function frame(){
     var dt = clock.getDelta();
     var f = Math.min(dt*60, 2);    // frame factor, clamped for tab-switches
     if (dt > 0.06) f = 1;          // skip big jumps
- 
+ /* Smoothly chase the mouse pointer */
+
+    if (!REDUCE) {
+
+        var follow = 1 - Math.pow(
+            1 - CHASE.followSpeed, f
+        );
+
+        var spread = 1 - Math.pow(
+            1 - CHASE.spreadSpeed, f
+        );
+
+        if (pointerActive) {
+
+            chaseTarget.lerp(world, follow);
+
+            chaseAmount +=
+                (1 - chaseAmount) * spread;
+
+        } else {
+
+            chaseAmount +=
+                (0 - chaseAmount) * spread;
+
+        }
+
+    } else {
+
+        chaseAmount = 0;
+
+    }
     var disp = state.dispersion;
     var springK = SPRING * (1 - disp*0.92);
-    var mStr = REDUCE ? 0 : (1 - disp) * 46;
     var idleExplode = 0;
  
     // subtle auto explode/reassemble loop only while formed & motion allowed
@@ -814,6 +934,118 @@ function initScene(){
       var ix=i*3, iy=ix+1, iz=ix+2;
       var x=pos[ix], y=pos[iy], z=pos[iz];
       var hx=home[ix], hy=home[iy], hz=home[iz];
+      /* Independent wandering particle swarm */
+
+if (!REDUCE) {
+
+    // Slight movement of the main body
+
+    hx += chaseTarget.x *
+        CHASE.bodyFollow * chaseAmount;
+
+    hy += chaseTarget.y *
+        CHASE.bodyFollow * chaseAmount;
+
+    if (chaseWeights[i] > 0) {
+
+        // Each particle starts moving at a different time
+
+        var targetProgress = Math.max(
+            0,
+            (chaseAmount - chaseDelays[i]) /
+            (1 - chaseDelays[i])
+        );
+
+        // Independent acceleration
+
+        var ease = 1 - Math.pow(
+            1 - chaseSpeeds[i], f
+        );
+
+        chaseProgress[i] +=
+            (targetProgress - chaseProgress[i]) * ease;
+
+        var progress = chaseProgress[i];
+
+        var reach =
+            chaseWeights[i] *
+            CHASE.reachStrength *
+            progress;
+      /* Reduce attraction near the pointer */
+
+      if (pointerActive) {
+
+          var localDX = x - world.x;
+          var localDY = y - world.y;
+
+          var localDistance = Math.sqrt(
+              localDX * localDX +
+              localDY * localDY
+          );
+
+          var attractionMask = Math.min(
+              1,
+              Math.max(
+                  0,
+                  (localDistance - CHASE.repulsionRadius) /
+                  CHASE.repulsionRadius
+              )
+          );
+
+          reach *= attractionMask;
+
+      }
+        var time = clock.elapsedTime;
+
+        var frequency = chaseFrequency[i];
+
+        var spread =
+            chaseSpreads[i] * progress;
+
+        // Random wandering along all three axes
+
+        var wanderX = (
+            Math.sin(
+                time * frequency +
+                chasePhases[i]
+            ) +
+            Math.cos(
+                time * 0.7 +
+                chasePhasesY[i]
+            ) * 0.5
+        ) * spread;
+
+        var wanderY = (
+            Math.cos(
+                time * frequency * 0.83 +
+                chasePhasesY[i]
+            ) +
+            Math.sin(
+                time * 1.3 +
+                chasePhasesZ[i]
+            ) * 0.4
+        ) * spread;
+
+        var wanderZ = Math.sin(
+            time * frequency * 0.65 +
+            chasePhasesZ[i]
+        ) * spread * 0.6;
+
+        // Move towards the pointer independently
+
+        hx += (chaseTarget.x - hx) * reach;
+        hy += (chaseTarget.y - hy) * reach;
+        hz += (chaseTarget.z - hz) * reach;
+
+        // Prevent particles from forming a tail
+
+        hx += wanderX * CHASE.randomness;
+        hy += wanderY * CHASE.randomness;
+        hz += wanderZ * CHASE.randomness;
+
+    }
+
+}      
  
       var ax=(hx-x)*springK, ay=(hy-y)*springK, az=(hz-z)*springK;
  
@@ -824,17 +1056,6 @@ function initScene(){
         az += (z)*0.0006*disp;
       }
  
-      // pointer repel + swirl
-      if (pointerActive && mStr>0){
-        var dx=x-world.x, dy=y-world.y;
-        var d2=dx*dx+dy*dy;
-        if (d2 < R2){
-          var d=Math.sqrt(d2)+0.001;
-          var force=(1 - d2/R2)*mStr/d;
-          ax += dx*force*0.04; ay += dy*force*0.04;
-          ax += -dy*force*0.012; ay += dx*force*0.012;  // swirl
-        }
-      }
       // click burst
       if (burst.t > 0.01){
         var bx=x-burst.x, by=y-burst.y;
@@ -849,6 +1070,44 @@ function initScene(){
         ax += (Math.random()-0.5)*10; ay += (Math.random()-0.5)*10; az += (Math.random()-0.5)*10;
       }
  
+      /* =====================================
+        LOCAL PARTICLE REPULSION
+      ===================================== */
+
+      if (pointerActive && !REDUCE) {
+
+          var dx = x - world.x;
+          var dy = y - world.y;
+
+          var d2 = dx * dx + dy * dy;
+
+          var radius = CHASE.repulsionRadius;
+          var radiusSquared = radius * radius;
+
+          if (d2 < radiusSquared) {
+
+              var d = Math.sqrt(d2) + 0.001;
+
+              var force =
+                  (1 - d2 / radiusSquared) *
+                  CHASE.repulsionStrength / d;
+
+              // Push particles away from the pointer
+
+              ax += dx * force * 0.04;
+              ay += dy * force * 0.04;
+
+              // Add the original swirling motion
+
+              ax += -dy * force *
+                  CHASE.repulsionSwirl;
+
+              ay += dx * force *
+                  CHASE.repulsionSwirl;
+
+          }
+      }
+
       var vx=vel[ix]+ax*f, vy=vel[iy]+ay*f, vz=vel[iz]+az*f;
       vx*=DAMP; vy*=DAMP; vz*=DAMP;
       vel[ix]=vx; vel[iy]=vy; vel[iz]=vz;
@@ -859,6 +1118,33 @@ function initScene(){
  
     // gentle idle rotation of the whole field + orb spin
     if (!REDUCE){ points.rotation.y = Math.sin(clock.elapsedTime*0.15)*0.05; }
+    /* Orb slowly follows the mouse pointer */
+
+    if (!REDUCE) {
+
+        var orbTargetX =
+            orbHome.x +
+            (chaseTarget.x - orbHome.x) *
+            CHASE.orbFollow * chaseAmount;
+
+        var orbTargetY =
+            orbHome.y +
+            (chaseTarget.y - orbHome.y) *
+            CHASE.orbFollow * chaseAmount;
+
+        var orbEase = 1 - Math.pow(
+            1 - CHASE.orbSpeed, f
+        );
+
+        orb.group.position.x +=
+            (orbTargetX - orb.group.position.x) *
+            orbEase;
+
+        orb.group.position.y +=
+            (orbTargetY - orb.group.position.y) *
+            orbEase;
+
+    }    
     orb.update(dt, REDUCE);
  
     mat.uniforms.uOpacity.value = state.opacity;
@@ -1013,24 +1299,11 @@ function setupScroll(hasGsapScene){
   if (window.gsap && window.ScrollTrigger){
     gsap.registerPlugin(ScrollTrigger);
  
-    // hero: figure disassembles + canvas fades as you leave
-    if (hasGsapScene && SCENE){
-      ScrollTrigger.create({
-        trigger:"#hero", start:"top top", end:"bottom top", scrub:0.6,
-        onUpdate:function(self){
-          SCENE.state.dispersion = self.progress;
-          SCENE.state.opacity = 1 - self.progress*0.86;
-        }
-      });
-      // contact: bring a faint field back for continuity
-      ScrollTrigger.create({
-        trigger:"#contact", start:"top 80%", end:"top 20%", scrub:0.6,
-        onUpdate:function(self){
-          SCENE.state.opacity = 0.14 + self.progress*0.30;
-          SCENE.state.dispersion = 1 - self.progress*0.35;
-        }
-      });
-    }
+  // Keep the particle man and orb visible throughout the page
+  if (hasGsapScene && SCENE) {
+      SCENE.state.dispersion = 0;
+      SCENE.state.opacity = 1;
+  }
  
     // hide side-nav once past hero (desktop)
     ScrollTrigger.create({
@@ -1056,7 +1329,169 @@ else { window.addEventListener("DOMContentLoaded", boot); }
  
 })();
  
+/* =========================================
+   ASTRA — ANIMATED STARFIELD
+========================================= */
 
+(() => {
+
+    const canvas = document.getElementById("starfield");
+
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d");
+
+    if (!ctx) return;
+
+    /* CUSTOMIZABLE SETTINGS */
+
+    const SETTINGS = {
+        starCount: 650,
+        mobileStarCount: 300,
+        maxSize: 1.8,
+        minSize: 0.25,
+        twinkleSpeed: 0.8,
+        glow: 8
+    };
+
+    const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    );
+
+    let width;
+    let height;
+    let stars = [];
+
+    /* Generate randomly distributed stars */
+
+    function createStars() {
+
+        const count = width < 600
+            ? SETTINGS.mobileStarCount
+            : SETTINGS.starCount;
+
+        stars = Array.from({ length: count }, () => {
+
+            const color = Math.random();
+
+            return {
+
+                x: Math.random(),
+                y: Math.random(),
+
+                radius:
+                    SETTINGS.minSize +
+                    Math.pow(Math.random(), 4) *
+                    (SETTINGS.maxSize - SETTINGS.minSize),
+
+                opacity: 0.2 + Math.random() * 0.8,
+
+                phase: Math.random() * Math.PI * 2,
+
+                speed: 0.3 + Math.random() * 0.8,
+
+                color:
+                    color > 0.85
+                        ? "#c6a4ff"
+                        : color < 0.15
+                            ? "#a6c9ff"
+                            : "#ffffff"
+            };
+        });
+    }
+
+    /* Responsive canvas */
+
+    function resize() {
+
+        width = canvas.clientWidth;
+        height = canvas.clientHeight;
+
+        const dpr = Math.min(
+            window.devicePixelRatio || 1,
+            2
+        );
+
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        createStars();
+
+        drawStars(performance.now());
+    }
+
+    /* Render stars */
+
+    function drawStars(time) {
+
+        ctx.clearRect(0, 0, width, height);
+
+        for (const star of stars) {
+
+            const twinkle = reducedMotion.matches
+                ? 1
+                : 0.65 + 0.35 * Math.sin(
+                    time * 0.001 *
+                    star.speed *
+                    SETTINGS.twinkleSpeed +
+                    star.phase
+                );
+
+            ctx.globalAlpha = star.opacity * twinkle;
+
+            ctx.fillStyle = star.color;
+
+            ctx.shadowColor = star.color;
+
+            ctx.shadowBlur = star.radius > 1.2
+                ? SETTINGS.glow
+                : 0;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                star.x * width,
+                star.y * height,
+                star.radius,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+        }
+
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+    }
+
+    /* Animation loop — limited to 30 FPS */
+
+    let lastFrame = 0;
+
+    function animate(time) {
+
+        if (
+            !document.hidden &&
+            !reducedMotion.matches &&
+            time - lastFrame >= 33.33
+        ) {
+
+            drawStars(time);
+            lastFrame = time;
+        }
+
+        requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("resize", resize);
+
+    resize();
+
+    requestAnimationFrame(animate);
+
+})();
 
 
 

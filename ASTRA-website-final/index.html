@@ -16,6 +16,10 @@
 <body>
 
   <!-- particle scene -->
+  <!-- ASTRA OUTER SPACE BACKGROUND -->
+  <div id="space-background" aria-hidden="true">
+      <canvas id="starfield"></canvas>
+  </div>   
   <canvas id="webgl"></canvas>
   <div id="fallback" aria-hidden="true"></div>
   <div id="pageWipe"></div>
@@ -91,66 +95,39 @@
     <p class="tagline1">Events and tournaments happening in the VIT Pune community.</p>
   </div>
   </section>
-  <div class="event-headh2" style="font-size: 30px; color: aliceblue; margin-left: 40%;"> ASTRA IGNITE</div>
+  
+  <div class="event-headh2" style="font-size: 30px; color: aliceblue; margin-left: 40%;"> <a href="ignite.html">ASTRA IGNITE</a></div>
       </div>
 
     
     </div>
   <!--Photos-->
   
-<div class="ignite-photo-cards">
+      
+<!-- ASTRA IGNITE HONEYCOMB GALLERY -->
+<div class="astra-honeycomb">
 
-  <a href="#" class="ignite-photo-card" data-card="VALORANT"
-     data-photos="assets/lan.jpg,assets/lan.jpg">
-    <div class="bg" style="background:url('assets/lan.jpg') center/cover"></div>
-    <div class="grain"></div>
-    <div class="veil"></div>
-    <div class="rim"></div>
-    <div class="meta">
-      <div class="idx">01 / ASTRA IGNITE</div>
-      <div class="ttl">BGMI MOMENTS</div>
-      <div class="tag">VIEW EVENT PHOTOS</div>
-    </div>
-  </a>
+  <template class="honey-source">
+    <img src="ignite/8.jpeg" alt="ASTRA IGNITE photo 1">
+    <img src="ignite/14.jpeg" alt="ASTRA IGNITE photo 2">
+    <img src="ignite/3.jpeg" alt="ASTRA IGNITE photo 3">
+    <img src="ignite/17.jpeg" alt="ASTRA IGNITE photo 4">
+    <img src="ignite/5.jpeg" alt="ASTRA IGNITE photo 5">
+  </template>
 
-  <a href="#" class="ignite-photo-card" data-card="BGMI"
-     data-photos="assets/lan.jpg,assets/lan.jpg">
-    <div class="bg" style="background:url('assets/lan.jpg') center/cover"></div>
-    <div class="grain"></div>
-    <div class="veil"></div>
-    <div class="rim"></div>
-    <div class="meta">
-      <div class="idx">02 / ASTRA IGNITE</div>
-      <div class="ttl">SQUAD HIGHLIGHTS</div>
-      <div class="tag">VIEW EVENT PHOTOS</div>
-    </div>
-  </a>
+  <div class="honey-stage" tabindex="0"
+       aria-label="ASTRA IGNITE photo gallery">
 
-  <a href="#" class="ignite-photo-card" data-card="FREE FIRE"
-     data-photos="assets/lan.jpg,assets/lan.jpg">
-    <div class="bg" style="background:url('assets/lan.jpg') center/cover"></div>
-    <div class="grain"></div>
-    <div class="veil"></div>
-    <div class="rim"></div>
-    <div class="meta">
-      <div class="idx">03 / ASTRA IGNITE</div>
-      <div class="ttl">BATTLEGROUND</div>
-      <div class="tag">VIEW EVENT PHOTOS</div>
-    </div>
-  </a>
+    <div class="honey-ribbon"></div>
+    <div class="honey-fade"></div>
 
-  <a href="#" class="ignite-photo-card" data-card="BGMI"
-     data-photos="assets/lan.jpg,assets/lan.jpg">
-    <div class="bg" style="background:url('assets/lan.jpg') center/cover"></div>
-    <div class="grain"></div>
-    <div class="veil"></div>
-    <div class="rim"></div>
-    <div class="meta">
-      <div class="idx">04 / ASTRA IGNITE</div>
-      <div class="ttl">IGNITE RECAP</div>
-      <div class="tag">VIEW EVENT PHOTOS</div>
-    </div>
-  </a>
+  </div>
+
+  <div class="honey-controls">
+    <button type="button" data-honey="prev" aria-label="Previous">←</button>
+    <button type="button" data-honey="pause">Pause</button>
+    <button type="button" data-honey="next" aria-label="Next">→</button>
+  </div>
 
 </div>
 
@@ -173,3 +150,4 @@
   </main>
 
 <script src="app.js"></script>
+<script src="honeycomb.js"></script>
